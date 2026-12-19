@@ -61,6 +61,57 @@ fn outcome_store_records_with_feedback() {
 }
 
 #[test]
+fn outcome_store_agent_history_preserves_feedback_and_context() {
+    assert_persisted_outcome_fields(|store| store.outcomes_by_agent("agent-1", 10));
+}
+
+#[test]
+fn outcome_store_recent_failures_preserve_feedback_and_context() {
+    assert_persisted_outcome_fields(|store| store.recent_failures("proj-1", 10));
+}
+
+fn assert_persisted_outcome_fields(read: impl Fn(&OutcomeStore) -> Vec<Outcome>) {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("learn.db");
+
+    let mut corrected = make_outcome("corrected", "review", false, 800);
+    corrected.user_feedback = Some(FeedbackType::Corrected {
+        correction: "Use the documented option".to_string(),
+    });
+    corrected.context = serde_json::json!({"step": 2, "details": ["a", "b"]});
+
+    let mut plain = make_outcome("plain", "review", false, 500);
+    plain.context = serde_json::Value::Null;
+    {
+        let store = OutcomeStore::new(&db_path).unwrap();
+        store.record(&corrected).unwrap();
+        store.record(&plain).unwrap();
+    }
+
+    let store = OutcomeStore::new(&db_path).unwrap();
+    let outcomes = read(&store);
+    assert_eq!(outcomes.len(), 2);
+    let actual = outcomes.iter().find(|o| o.id == "corrected").unwrap();
+    assert!(matches!(
+        &actual.user_feedback,
+        Some(FeedbackType::Corrected { correction }) if correction == "Use the documented option"
+    ));
+    assert_eq!(actual.context, corrected.context);
+    assert_eq!(
+        serde_json::to_value(actual).unwrap(),
+        serde_json::to_value(&corrected).unwrap()
+    );
+
+    let actual = outcomes.iter().find(|o| o.id == "plain").unwrap();
+    assert!(actual.user_feedback.is_none());
+    assert!(actual.context.is_null());
+    assert_eq!(
+        serde_json::to_value(actual).unwrap(),
+        serde_json::to_value(&plain).unwrap()
+    );
+}
+
+#[test]
 fn outcome_store_success_rate() {
     let dir = tempfile::tempdir().unwrap();
     let db_path = dir.path().join("learn.db");
