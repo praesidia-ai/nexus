@@ -73,18 +73,18 @@ pub async fn run(server: &str, format: &OutputFormat, action: &WorkflowAction) -
         }
 
         WorkflowAction::Run { project, name, payload } => {
-            let url = format!("/projects/{project}/workflows/run");
+            let url = format!("/projects/{project}/workflows");
             let payload_val: serde_json::Value = if let Some(p) = payload {
                 serde_json::from_str(p).unwrap_or(serde_json::Value::Null)
             } else {
                 serde_json::Value::Null
             };
-            let body = serde_json::json!({ "name": name, "payload": payload_val });
+            let body = serde_json::json!({ "pipeline": name, "context": payload_val });
             let result: serde_json::Value = client.post(&url, &body).await?;
             match format {
                 OutputFormat::Json => print_json(&result),
                 _ => {
-                    let run_id = result.get("id").and_then(|v| v.as_str()).unwrap_or("-");
+                    let run_id = result.get("run_id").and_then(|v| v.as_str()).unwrap_or("-");
                     println!("Started workflow run: {run_id}");
                 }
             }

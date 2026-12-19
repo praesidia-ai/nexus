@@ -530,7 +530,7 @@ pub async fn cancel_run(
 }
 
 // ---------------------------------------------------------------------------
-// POST /projects/:id/workflows/run
+// POST /projects/:id/workflows
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]

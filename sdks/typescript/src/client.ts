@@ -187,7 +187,7 @@ export class NexusClient {
     name: string,
     payload?: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    return this.post(`/projects/${projectId}/workflows/run`, { name, payload });
+    return this.post(`/projects/${projectId}/workflows`, { pipeline: name, context: payload });
   }
 
   // ── Governance ──────────────────────────────────────────────────────────

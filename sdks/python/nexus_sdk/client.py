@@ -229,7 +229,7 @@ class NexusClient:
         payload: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Trigger a named workflow in a project."""
-        return self._post(f"/projects/{project_id}/workflows/run", {"name": name, "payload": payload})
+        return self._post(f"/projects/{project_id}/workflows", {"pipeline": name, "context": payload})
 
     # ── Governance ──────────────────────────────────────────────────────────
 
