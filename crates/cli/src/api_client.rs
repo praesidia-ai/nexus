@@ -34,7 +34,7 @@ impl NexusClient {
         });
         let resp = self
             .client
-            .post(format!("{}/oneshot", self.base_url))
+            .post(format!("{}/oneshot/sync", self.base_url))
             .json(&body)
             .send()
             .await
@@ -55,7 +55,16 @@ impl NexusClient {
                     .unwrap_or("unknown error")
             );
         }
-        Ok(json)
+        let summary = &json["summary"];
+        if summary["type"].as_str() != Some("complete") {
+            anyhow::bail!(
+                "Generation failed: {}",
+                summary["message"]
+                    .as_str()
+                    .unwrap_or("Generation did not complete")
+            );
+        }
+        Ok(summary.clone())
     }
 
     // -----------------------------------------------------------------------

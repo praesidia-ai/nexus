@@ -48,7 +48,16 @@ impl NexusClient {
     pub async fn generate(&self, description: &str) -> Result<GenerationResult, SdkError> {
         let body = json!({ "description": description });
         let resp = self.post("/oneshot/sync", &body).await?;
-        serde_json::from_value(resp).map_err(|e| SdkError::Parse(e.to_string()))
+        let summary = &resp["summary"];
+        if summary["type"].as_str() != Some("complete") {
+            return Err(SdkError::Parse(
+                summary["message"]
+                    .as_str()
+                    .unwrap_or("Generation did not complete")
+                    .to_owned(),
+            ));
+        }
+        serde_json::from_value(summary.clone()).map_err(|e| SdkError::Parse(e.to_string()))
     }
 
     // ── Agents ──────────────────────────────────────────────────────────────
@@ -209,6 +218,81 @@ impl NexusClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn generation_response(summary: serde_json::Value) -> Result<GenerationResult, SdkError> {
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut socket = BufReader::new(socket);
+            let mut line = String::new();
+            socket.read_line(&mut line).await.unwrap();
+            assert_eq!(line.trim(), "POST /oneshot/sync HTTP/1.1");
+            let mut length = 0;
+            loop {
+                line.clear();
+                assert!(socket.read_line(&mut line).await.unwrap() > 0);
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse().unwrap();
+                }
+            }
+            let mut body = vec![0; length];
+            socket.read_exact(&mut body).await.unwrap();
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+                json!({"description": "Build a todo app"})
+            );
+            let response = json!({"summary": summary, "events": [summary]}).to_string();
+            socket.get_mut().write_all(format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                response.len(), response
+            ).as_bytes()).await.unwrap();
+        });
+        let result = NexusClient::new(&base_url, "test-key")
+            .generate("Build a todo app")
+            .await;
+        server.await.unwrap();
+        result
+    }
+
+    #[tokio::test]
+    async fn generate_returns_completion_summary() {
+        let result = generation_response(json!({
+            "type": "complete", "project_id": "project-1", "project_name": "Todo",
+            "taste_score": 84, "files_count": 3, "duration_ms": 1234, "app_url": null
+        }))
+        .await
+        .unwrap();
+        assert_eq!(result.project_id, "project-1");
+        assert_eq!(result.project_name, "Todo");
+        assert_eq!(result.taste_score, 84.0);
+        assert_eq!(result.files_count, 3);
+        assert_eq!(result.duration_ms, 1234);
+        assert!(result.app_url.is_none());
+    }
+
+    #[tokio::test]
+    async fn generate_reports_fatal_error() {
+        let error = generation_response(json!({
+            "type": "error", "phase": "build", "message": "Build failed", "fatal": true
+        }))
+        .await
+        .unwrap_err();
+        assert!(error.to_string().contains("Build failed"));
+    }
+
+    #[tokio::test]
+    async fn generate_rejects_unknown_summary() {
+        let error = generation_response(json!({"type": "unknown"}))
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("Generation did not complete"));
+    }
 
     #[test]
     fn constructs_with_trimmed_url() {

@@ -45,7 +45,11 @@ class NexusClient:
 
     def generate(self, description: str) -> GenerationResult:
         """Generate a full application from a natural-language description."""
-        data = self._post("/oneshot/sync", {"description": description})
+        response = self._post("/oneshot/sync", {"description": description})
+        data = response.get("summary") if isinstance(response, dict) else None
+        if not isinstance(data, dict) or data.get("type") != "complete":
+            message = data.get("message") if isinstance(data, dict) else None
+            raise RuntimeError(message or "Generation did not complete")
         return GenerationResult(
             project_id=data.get("project_id", ""),
             project_name=data.get("project_name", ""),

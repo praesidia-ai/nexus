@@ -36,7 +36,7 @@ pub async fn run(
             if let Some(id) = result.get("project_id").and_then(|v| v.as_str()) {
                 output::print_kv("Project ID", id);
             }
-            if let Some(name) = result.get("name").and_then(|v| v.as_str()) {
+            if let Some(name) = result.get("project_name").and_then(|v| v.as_str()) {
                 output::print_kv("Name", name);
             }
             if let Some(status) = result.get("status").and_then(|v| v.as_str()) {

@@ -37,7 +37,16 @@ export class NexusClient {
 
   /** Generate a full application from a natural-language description. */
   async generate(description: string): Promise<GenerationResult> {
-    return this.post<GenerationResult>('/oneshot/sync', { description });
+    const response = await this.post<{
+      summary: (Omit<GenerationResult, 'app_url'> & { type: 'complete'; app_url?: string | null })
+        | { type: 'error' | 'unknown'; message?: string };
+    }>('/oneshot/sync', { description });
+    const summary = response?.summary;
+    if (summary?.type !== 'complete') {
+      throw new Error(summary?.message || 'Generation did not complete');
+    }
+    const { type, app_url, ...result } = summary;
+    return { ...result, app_url: app_url ?? undefined };
   }
 
   // ── Agents ──────────────────────────────────────────────────────────────

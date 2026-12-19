@@ -9,6 +9,9 @@ Nexus uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Return the generation completion summary in the CLI and Python, TypeScript, and Rust SDKs and surface unsuccessful generation responses.
+
 ## [1.0.4] — 2026-05-17
 
 ## [1.0.3] — 2026-05-15
