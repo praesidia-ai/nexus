@@ -64,7 +64,7 @@ pub enum IssueSeverity {
 }
 
 /// Location of a quality issue in a file.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct IssueLocation {
     /// File path (relative to project root).
     pub file: String,

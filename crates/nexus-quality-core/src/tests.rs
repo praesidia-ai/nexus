@@ -232,4 +232,45 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+    #[tokio::test]
+    async fn heuristic_scorer_keeps_issues_in_each_file() {
+        let dir = std::env::temp_dir().join(format!(
+            "nexus-test-quality-locations-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        for file in ["first.html", "second.html"] {
+            std::fs::write(
+                dir.join(file),
+                "<!DOCTYPE html><meta name=viewport><main><img src=image.png></main>",
+            )
+            .unwrap();
+        }
+
+        let scorer = HeuristicQualityScorer::default();
+        let score = scorer
+            .score(
+                dir.to_str().unwrap(),
+                &["first.html".into(), "second.html".into(), "first.html".into()],
+            )
+            .await
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let locations: Vec<_> = score
+            .issues
+            .iter()
+            .filter(|issue| issue.dimension == "accessibility")
+            .map(|issue| issue.location.as_ref().unwrap().file.as_str())
+            .collect();
+        assert_eq!(locations, ["first.html", "second.html"]);
+        assert_eq!(
+            score.suggestions
+                .iter()
+                .filter(|suggestion| suggestion.contains("alt attributes"))
+                .count(),
+            1
+        );
+        assert!((score.overall - 70.0).abs() < f32::EPSILON);
+    }
 }

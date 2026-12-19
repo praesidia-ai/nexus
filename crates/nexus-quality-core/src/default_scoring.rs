@@ -302,11 +302,19 @@ impl QualityScorer for HeuristicQualityScorer {
 
         // Deduplicate issues
         let mut seen = std::collections::HashSet::new();
-        all_issues.retain(|issue| seen.insert(issue.description.clone()));
+        all_issues.retain(|issue| {
+            seen.insert((
+                issue.dimension.clone(),
+                issue.description.clone(),
+                issue.location.clone(),
+            ))
+        });
 
+        let mut seen_suggestions = std::collections::HashSet::new();
         let suggestions: Vec<String> = all_issues
             .iter()
             .filter_map(|i| i.fix_suggestion.clone())
+            .filter(|suggestion| seen_suggestions.insert(suggestion.clone()))
             .collect();
 
         Ok(TasteScore {
