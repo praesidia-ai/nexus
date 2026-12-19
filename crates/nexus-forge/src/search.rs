@@ -38,6 +38,10 @@ pub fn filter_listings(listings: &[ForgeListing], filter: &SearchFilter) -> Sear
         filtered.retain(|l| &l.category == cat);
     }
 
+    if let Some(ref listing_type) = filter.listing_type {
+        filtered.retain(|l| &l.listing_type == listing_type);
+    }
+
     if let Some(min) = filter.min_rating {
         filtered.retain(|l| l.rating >= min);
     }

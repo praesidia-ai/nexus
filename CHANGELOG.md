@@ -9,6 +9,9 @@ Nexus uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Apply the Forge listing-type filter before counting and paginating results.
+
 ## [1.0.4] — 2026-05-17
 
 ## [1.0.3] — 2026-05-15

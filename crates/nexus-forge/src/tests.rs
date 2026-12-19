@@ -143,6 +143,51 @@ fn search_filter_by_category() {
 }
 
 #[test]
+fn search_filters_listing_type_before_pagination() {
+    let free = make_listing("free", "free-agent", ForgeCategory::Agent);
+    let mut paid = make_listing("paid", "paid-agent", ForgeCategory::Agent);
+    paid.listing_type = ListingType::Paid { price_cents: 100 };
+    let second_free = make_listing("free2", "another-free-agent", ForgeCategory::Agent);
+    let listings = vec![free, paid, second_free];
+
+    let result = search::filter_listings(
+        &listings,
+        &search::SearchFilter {
+            listing_type: Some(ListingType::Free),
+            limit: 1,
+            offset: 1,
+            ..Default::default()
+        },
+    );
+
+    assert_eq!(result.total, 2);
+    assert_eq!(result.items.len(), 1);
+    assert_eq!(result.items[0].id, "free2");
+
+    let unfiltered = search::filter_listings(&listings, &search::SearchFilter::default());
+    assert_eq!(unfiltered.total, 3);
+}
+
+#[test]
+fn search_filters_paid_listing_with_requested_price() {
+    let mut first = make_listing("first", "first", ForgeCategory::Agent);
+    first.listing_type = ListingType::Paid { price_cents: 100 };
+    let mut second = make_listing("second", "second", ForgeCategory::Agent);
+    second.listing_type = ListingType::Paid { price_cents: 200 };
+
+    let result = search::filter_listings(
+        &[first, second],
+        &search::SearchFilter {
+            listing_type: Some(ListingType::Paid { price_cents: 200 }),
+            ..Default::default()
+        },
+    );
+
+    assert_eq!(result.total, 1);
+    assert_eq!(result.items[0].id, "second");
+}
+
+#[test]
 fn search_recommended_empty_history() {
     let (_dir, store) = temp_store();
     store
